@@ -1,0 +1,37 @@
+{
+  "name": "mac-remote",
+  "version": "0.1.0",
+  "description": "Lightweight MacBook remote-control PWA with Swift CoreGraphics/ScreenCaptureKit helpers",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "keywords": [
+    "macos",
+    "remote-control",
+    "trackpad",
+    "screencapturekit",
+    "webcodecs",
+    "pwa",
+    "tailscale"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aryaRjain/mac-remote.git"
+  },
+  "scripts": {
+    "build:helper": "node scripts/build-helper.js",
+    "start": "node scripts/build-helper.js && node server.js",
+    "dev": "node scripts/build-helper.js && node server.js",
+    "doctor": "node scripts/doctor.js",
+    "service:install": "node scripts/service.js install",
+    "service:uninstall": "node scripts/service.js uninstall",
+    "service:status": "node scripts/service.js status",
+    "rotate-token": "node scripts/rotate-token.js",
+    "start:tailscale": "bash scripts/start-tailscale.sh"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.18.2"
+  }
+}

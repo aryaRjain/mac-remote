@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Secrets & environment
+.remote-token
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Compiled native Swift helpers
+mac-input
+mac-stream
+*.dSYM
+
+# Runtime state, logs & user data
+macros.json
+clipboard-history.json
+*.part-*
+*.tmp.*
+logs/
+*.log
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/
+linkedin-assets/

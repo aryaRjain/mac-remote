@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MacRemote" />
+    <title>MacRemote</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Status Bar -->
+      <header class="topbar">
+        <div class="status-pill" role="status" aria-live="polite">
+          <span id="statusDot" class="status-dot reconnecting"></span>
+          <span id="statusText">Connecting</span>
+        </div>
+        <div class="topbar-right">
+          <span id="latencyBadge" class="latency">-- ms</span>
+          <button id="wakeLockBtn" class="icon-btn" type="button" title="Keep Screen Awake" aria-label="Keep Screen Awake">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Compact System Health Strip (tappable) -->
+      <button id="healthStrip" class="health-strip hidden" type="button" aria-label="Open System Health and Running Apps">
+        <span id="hBatt" class="h-chip">--%</span>
+        <span id="hCpu" class="h-chip">CPU --%</span>
+        <span id="hRam" class="h-chip">RAM --%</span>
+        <span id="hDisk" class="h-chip">--G</span>
+        <span id="hNet" class="h-chip">Net</span>
+        <span id="hVol" class="h-chip">Vol --</span>
+      </button>
+
+      <!-- Accessibility Permission Warning -->
+      <div id="accessBanner" class="banner hidden" role="alert">
+        <span>Accessibility permission is not granted on your Mac. Enable <strong>mac-input</strong> in System Settings → Privacy &amp; Security → Accessibility.</span>
+        <button id="accessDismiss" class="banner-dismiss" type="button" aria-label="Dismiss">&times;</button>
+      </div>
+
+      <!-- Tab Views -->
+      <main class="views">
+        <!-- Tab 1: Trackpad -->
+        <section id="view-pad" class="view pad-view active" aria-label="Trackpad">
+          <div class="pad-toolbar">
+            <span class="pad-hint">1f move/tap · 2f scroll/right · 3f spaces</span>
+            <button id="padSettingsToggle" class="chip-btn" type="button" aria-expanded="false">
+              <span>Tune</span>
+            </button>
+          </div>
+
+          <div id="padSettings" class="pad-settings hidden">
+            <div class="setting-row">
+              <label for="sensSlider">Sensitivity</label>
+              <input id="sensSlider" type="range" min="0.5" max="3.5" step="0.1" value="1.5" />
+              <span id="sensVal" class="setting-val">1.5x</span>
+            </div>
+            <div class="setting-row">
+              <label for="accelToggle">Pointer acceleration</label>
+              <label class="switch">
+                <input id="accelToggle" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <label for="naturalScrollToggle">Natural scroll</label>
+              <label class="switch">
+                <input id="naturalScrollToggle" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div id="trackpad" class="trackpad" aria-label="Trackpad surface">
+            <div class="trackpad-grid"></div>
+            <div class="trackpad-watermark">
+              <div>
+                Tap = Click · 2× Tap = Double Click<br />
+                2-Finger Drag = Scroll · 2-Finger Tap = Right Click<br />
+                3-Finger Swipe = Mission / Exposé / Spaces
+              </div>
+            </div>
+          </div>
+
+          <div class="mouse-strip">
+            <button id="btnLeftClick" class="pad-btn" type="button">Left</button>
+            <button id="btnDragLock" class="pad-btn" type="button" aria-pressed="false">Drag Lock</button>
+            <button id="btnDoubleClick" class="pad-btn" type="button">2× Click</button>
+            <button id="btnRightClick" class="pad-btn" type="button">Right</button>
+          </div>
+        </section>
+
+        <!-- Tab 2: Screen Viewer -->
+        <section id="view-screen" class="view screen-view" aria-label="Screen viewer">
+          <div class="screen-toolbar">
+            <div class="seg-group three" role="group" aria-label="Streaming transport">
+              <button class="seg-btn screen-transport-btn" data-transport="stream" type="button">Live Stream</button>
+              <button class="seg-btn screen-transport-btn" data-transport="snap" type="button">Snap on Tap</button>
+              <button class="seg-btn screen-transport-btn active" data-transport="snapshot" type="button">Snapshot</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Interaction mode">
+              <button class="seg-btn screen-mode-btn active" data-mode="click" type="button">Click</button>
+              <button class="seg-btn screen-mode-btn" data-mode="right" type="button">Right</button>
+              <button class="seg-btn screen-mode-btn" data-mode="move" type="button">Move</button>
+              <button class="seg-btn screen-mode-btn" data-mode="drag" type="button">Drag</button>
+            </div>
+            <div class="screen-controls-row">
+              <select id="screenPreset" class="mini-select" aria-label="Image quality">
+                <option value="fast">Fast (960px)</option>
+                <option value="crisp">Crisp (1440px)</option>
+              </select>
+              <select id="screenFps" class="mini-select" aria-label="Refresh rate">
+                <option value="1">1 fps</option>
+                <option value="2" selected>2 fps</option>
+                <option value="4">4 fps</option>
+                <option value="0">Paused</option>
+              </select>
+              <select id="screenStreamCodec" class="mini-select hidden" aria-label="Stream codec">
+                <option value="auto" selected>Auto</option>
+                <option value="h264">H.264</option>
+                <option value="jpeg">JPEG</option>
+              </select>
+              <select id="screenStreamRes" class="mini-select hidden" aria-label="Stream resolution">
+                <option value="1280" selected>720p</option>
+                <option value="1920">1080p</option>
+              </select>
+              <select id="screenStreamFps" class="mini-select hidden" aria-label="Stream FPS">
+                <option value="10">10 fps</option>
+                <option value="15" selected>15 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+              </select>
+              <select id="screenStreamQual" class="mini-select hidden" aria-label="Stream quality">
+                <option value="0.48">Low</option>
+                <option value="0.62" selected>Med</option>
+                <option value="0.78">High</option>
+              </select>
+              <select id="screenDisplay" class="mini-select hidden" aria-label="Display selector"></select>
+              <button id="screenSnapRefreshBtn" class="chip-btn hidden" type="button" title="Refresh snapshot">Refresh</button>
+              <button id="screenFullscreenBtn" class="chip-btn" type="button" title="Toggle fullscreen">Full</button>
+            </div>
+            <div id="screenNotice" class="screen-notice hidden" role="status"></div>
+          </div>
+
+          <div id="screenStage" class="screen-stage" aria-label="Mac display viewport">
+            <div id="screenZoomLayer" class="screen-zoom-layer">
+              <canvas id="screenCanvas" class="screen-img hidden" aria-label="Mac live stream canvas"></canvas>
+              <img id="screenImg" class="screen-img hidden" alt="Mac screen preview" draggable="false" />
+            </div>
+            <div id="screenTapDot" class="screen-tap-dot hidden"></div>
+            <button id="screenStatusChip" class="screen-status-chip" type="button" title="Toggle stream stats">Waiting...</button>
+
+            <div id="screenPermOverlay" class="screen-perm-overlay hidden">
+              <div class="screen-perm-card">
+                <h3>Screen Recording Needed</h3>
+                <p id="screenPermText">
+                  Enable <strong>Terminal</strong> (or <strong>node</strong>) in
+                  <strong>System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording</strong>,
+                  then tap Retry.
+                </p>
+                <button id="screenRetryBtn" class="btn primary" type="button">Retry</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Deck (Macros & Workflows) -->
+        <section id="view-deck" class="view deck-view" aria-label="Shortcut decks and macros">
+          <div class="deck-topbar">
+            <span id="deckActiveApp" class="deck-app-pill" title="Active Mac app">Mac</span>
+            <div class="deck-topbar-actions">
+              <button id="deckAutoBtn" class="chip-btn active" type="button" aria-pressed="true">Auto</button>
+              <button id="deckEditBtn" class="chip-btn" type="button" aria-pressed="false">Edit</button>
+            </div>
+          </div>
+
+          <div id="deckRunBar" class="deck-run-bar hidden" role="status">
+            <span id="deckRunText">Running workflow…</span>
+            <button id="deckStopBtn" class="chip-btn danger-chip" type="button">Stop Workflow</button>
+          </div>
+
+          <div id="deckChips" class="deck-chips" role="tablist" aria-label="Shortcut decks"></div>
+
+          <div id="deckGrid" class="deck-grid" aria-label="Macro buttons"></div>
+
+          <div id="deckEditorPanel" class="deck-editor hidden" aria-label="Deck editor">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Deck Settings</h3>
+                <div class="deck-mini-actions">
+                  <button id="deckMoveLeftBtn" class="chip-btn" type="button" title="Move deck left">←</button>
+                  <button id="deckMoveRightBtn" class="chip-btn" type="button" title="Move deck right">→</button>
+                  <button id="deckAddDeckBtn" class="chip-btn" type="button">+ Deck</button>
+                  <button id="deckDelDeckBtn" class="chip-btn danger-chip" type="button">Del</button>
+                </div>
+              </div>
+              <div class="editor-fields">
+                <input id="deckNameInput" class="editor-input" type="text" placeholder="Deck name" maxlength="40" />
+                <input id="deckMatchInput" class="editor-input" type="text" placeholder="Auto-match apps (comma-separated: safari, com.apple.Safari)" />
+              </div>
+              <div class="btn-row">
+                <button id="deckAddMacroBtn" class="btn primary" type="button">+ New Macro</button>
+                <button id="deckSaveAllBtn" class="btn" type="button">Save Changes</button>
+              </div>
+              <div class="btn-row three">
+                <button id="deckExportBtn" class="btn" type="button">Export</button>
+                <button id="deckImportBtn" class="btn" type="button">Import</button>
+                <button id="deckResetBtn" class="btn danger" type="button">Reset</button>
+              </div>
+              <input id="deckImportFile" type="file" accept="application/json,.json" hidden />
+            </div>
+
+            <div id="macroEditorCard" class="card hidden">
+              <div class="card-header">
+                <h3 class="card-title">Edit Macro</h3>
+                <div class="deck-mini-actions">
+                  <button id="macroMoveUpBtn" class="chip-btn" type="button" title="Move earlier">↑</button>
+                  <button id="macroMoveDownBtn" class="chip-btn" type="button" title="Move later">↓</button>
+                  <button id="macroDelBtn" class="chip-btn danger-chip" type="button">Delete</button>
+                </div>
+              </div>
+              <div class="editor-row-3">
+                <input id="macroIconInput" class="editor-input" type="text" placeholder="Icon" maxlength="8" />
+                <input id="macroLabelInput" class="editor-input" type="text" placeholder="Button label" maxlength="36" />
+                <input id="macroColorInput" class="editor-color" type="color" value="#6366f1" aria-label="Button color" />
+              </div>
+              <label class="editor-check">
+                <input id="macroConfirmInput" type="checkbox" />
+                <span>Require two-tap confirmation (recommended for Sleep / Lock)</span>
+              </label>
+
+              <div class="card-header">
+                <h3 class="card-title">Steps</h3>
+                <button id="stepAddBtn" class="chip-btn" type="button">+ Add Step</button>
+              </div>
+              <div id="stepList" class="step-list"></div>
+
+              <div class="btn-row">
+                <button id="macroApplyBtn" class="btn primary" type="button">Apply Macro</button>
+                <button id="macroCloseBtn" class="btn" type="button">Close</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Files -->
+        <section id="view-files" class="view files-view" aria-label="File transfer">
+          <div class="files-topbar">
+            <div id="filesRootChips" class="deck-chips" role="tablist" aria-label="File roots"></div>
+            <button id="filesRefreshBtn" class="chip-btn" type="button">Refresh</button>
+          </div>
+
+          <div id="filesBreadcrumb" class="files-breadcrumb"></div>
+
+          <div id="filesUploadCard" class="card files-upload-card">
+            <div class="files-upload-row">
+              <div>
+                <div class="card-title">Send to Mac Inbox</div>
+                <div class="small-note">Photos, videos, PDFs, ZIPs — saved to ~/Downloads/MacRemote</div>
+              </div>
+              <button id="filesUploadPickBtn" class="btn primary" type="button">Upload</button>
+            </div>
+            <input id="filesUploadInput" type="file" multiple hidden />
+            <div id="filesUploadProgressWrap" class="upload-progress-wrap hidden">
+              <div class="upload-progress-head">
+                <span id="filesUploadLabel" class="small-note">Uploading…</span>
+                <button id="filesUploadCancelBtn" class="chip-btn danger-chip" type="button">Cancel</button>
+              </div>
+              <div class="upload-bar">
+                <div id="filesUploadBarFill" class="upload-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="filesList" class="files-list" aria-label="Directory listing"></div>
+        </section>
+
+        <!-- Tab 5: Keys, Clipboard & System Controls -->
+        <section id="view-keys" class="view keys-view" aria-label="Keys and system controls">
+          <!-- Live Typing -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Type &amp; Paste</h3>
+              <span class="small-note">Unicode supported</span>
+            </div>
+            <textarea id="typeBox" class="type-box" placeholder="Type text to send to your Mac..."></textarea>
+            <div class="btn-row">
+              <button id="btnTypeLive" class="btn primary" type="button">Type Live</button>
+              <button id="btnSendPaste" class="btn" type="button">Send &amp; Paste ⌘V</button>
+            </div>
+          </div>
+
+          <!-- Clipboard Sync & Searchable History -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Clipboard Sync</h3>
+              <span id="clipPausedBadge" class="warn-pill hidden">Paused</span>
+            </div>
+            <div class="btn-row">
+              <button id="btnClipPush" class="btn" type="button">Push to Mac</button>
+              <button id="btnClipPull" class="btn" type="button">Pull from Mac</button>
+            </div>
+            <input id="clipSearchInput" class="editor-input" type="search" placeholder="Search clipboard history…" autocomplete="off" />
+            <div class="clip-toolbar">
+              <div class="clip-toolbar-left">
+                <button id="clipFilterAllBtn" class="chip-btn active" type="button">All</button>
+                <button id="clipFilterPinBtn" class="chip-btn" type="button">Pinned</button>
+              </div>
+              <div class="clip-toolbar-right">
+                <button id="clipPauseBtn" class="chip-btn" type="button">Pause</button>
+                <button id="clipPersistBtn" class="chip-btn active" type="button">Save: Mac</button>
+                <button id="clipClearBtn" class="chip-btn danger-chip" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="small-note">Note: macOS password-manager concealment isn't readable via <code>pbpaste</code>; tap <strong>Pause</strong> before copying sensitive secrets.</div>
+            <div id="clipHistoryList" class="clip-history-list"></div>
+          </div>
+
+          <!-- Sticky Modifiers & Common Keys -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Modifiers &amp; Keys</h3>
+              <label class="chip-btn" style="cursor:pointer;">
+                <input id="modAutoClear" type="checkbox" checked style="margin:0;accent-color:var(--accent);" />
+                <span>Auto-clear</span>
+              </label>
+            </div>
+            <div class="btn-row four">
+              <button class="btn mod-btn" data-mod="cmd" type="button">⌘ Cmd</button>
+              <button class="btn mod-btn" data-mod="ctrl" type="button">⌃ Ctrl</button>
+              <button class="btn mod-btn" data-mod="opt" type="button">⌥ Opt</button>
+              <button class="btn mod-btn" data-mod="shift" type="button">⇧ Shift</button>
+            </div>
+            <div class="btn-row four">
+              <button class="btn key-btn" data-key="esc" type="button">Esc</button>
+              <button class="btn key-btn" data-key="tab" type="button">Tab</button>
+              <button class="btn key-btn" data-key="backspace" type="button">⌫</button>
+              <button class="btn key-btn" data-key="enter" type="button">↵</button>
+            </div>
+            <button class="btn key-btn" data-key="space" type="button">Space</button>
+            <div class="dpad-wrap">
+              <span class="dpad-spacer"></span>
+              <button class="btn key-btn" data-key="up" type="button" aria-label="Up">↑</button>
+              <span class="dpad-spacer"></span>
+              <button class="btn key-btn" data-key="left" type="button" aria-label="Left">←</button>
+              <button class="btn key-btn" data-key="down" type="button" aria-label="Down">↓</button>
+              <button class="btn key-btn" data-key="right" type="button" aria-label="Right">→</button>
+            </div>
+          </div>
+
+          <!-- Shortcuts Grid -->
+          <div class="card">
+            <h3 class="card-title">Shortcuts</h3>
+            <div class="shortcuts-grid">
+              <button class="btn shortcut-btn" data-key="c" data-mods="cmd" type="button">Copy</button>
+              <button class="btn shortcut-btn" data-key="v" data-mods="cmd" type="button">Paste</button>
+              <button class="btn shortcut-btn" data-key="x" data-mods="cmd" type="button">Cut</button>
+              <button class="btn shortcut-btn" data-key="z" data-mods="cmd" type="button">Undo</button>
+              <button class="btn shortcut-btn" data-key="z" data-mods="cmd,shift" type="button">Redo</button>
+              <button class="btn shortcut-btn" data-key="a" data-mods="cmd" type="button">Select All</button>
+              <button class="btn shortcut-btn" data-key="f" data-mods="cmd" type="button">Find</button>
+              <button class="btn shortcut-btn" data-key="w" data-mods="cmd" type="button">Close</button>
+              <button class="btn shortcut-btn" data-key="t" data-mods="cmd" type="button">New Tab</button>
+              <button class="btn shortcut-btn" data-key="space" data-mods="cmd" type="button">Spotlight</button>
+              <button class="btn shortcut-btn" data-key="tab" data-mods="cmd" type="button">⌘ Tab</button>
+              <button class="btn gesture-btn" data-gesture="mission" type="button">Mission</button>
+            </div>
+          </div>
+
+          <!-- Volume & Media -->
+          <div class="card">
+            <h3 class="card-title">Volume &amp; Media</h3>
+            <div class="btn-row three">
+              <button class="btn vol-btn" data-delta="-6" type="button">Vol −</button>
+              <button class="btn vol-btn" data-mute="true" type="button">Mute</button>
+              <button class="btn vol-btn" data-delta="6" type="button">Vol +</button>
+            </div>
+            <div class="btn-row three">
+              <button class="btn media-btn" data-action="prev" type="button">⏮ Prev</button>
+              <button class="btn media-btn" data-action="playpause" type="button">⏯ Play</button>
+              <button class="btn media-btn" data-action="next" type="button">Next ⏭</button>
+            </div>
+          </div>
+
+          <!-- App Launcher -->
+          <div class="card">
+            <h3 class="card-title">Launch Apps</h3>
+            <div class="apps-grid">
+              <button class="btn app-btn" data-app="finder" type="button">Finder</button>
+              <button class="btn app-btn" data-app="safari" type="button">Safari</button>
+              <button class="btn app-btn" data-app="chrome" type="button">Chrome</button>
+              <button class="btn app-btn" data-app="terminal" type="button">Terminal</button>
+              <button class="btn app-btn" data-app="vscode" type="button">VS Code</button>
+              <button class="btn app-btn" data-app="spotify" type="button">Spotify</button>
+              <button class="btn app-btn" data-app="music" type="button">Music</button>
+              <button class="btn app-btn" data-app="notes" type="button">Notes</button>
+              <button class="btn app-btn" data-app="settings" type="button">Settings</button>
+            </div>
+          </div>
+
+          <!-- System Guarded Controls -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Power</h3>
+              <span class="small-note">Tap twice to confirm</span>
+            </div>
+            <div class="btn-row">
+              <button id="btnSleep" class="btn danger" type="button">Sleep Display</button>
+              <button id="btnLock" class="btn danger" type="button">Lock Mac</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Persistent Bottom Tab Bar -->
+      <nav class="tabbar five-tabs" aria-label="Primary navigation">
+        <button class="tab-btn active" data-tab="pad" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+            <path d="M12 20v-4"></path>
+          </svg>
+          <span>Pad</span>
+        </button>
+        <button class="tab-btn" data-tab="screen" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <path d="M8 21h8M12 17v4"></path>
+          </svg>
+          <span>Screen</span>
+        </button>
+        <button class="tab-btn" data-tab="deck" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Deck</span>
+        </button>
+        <button class="tab-btn" data-tab="files" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          </svg>
+          <span>Files</span>
+        </button>
+        <button class="tab-btn" data-tab="keys" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"></path>
+          </svg>
+          <span>Keys</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Safe File Preview Modal -->
+    <div id="filePreviewModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="filePreviewTitle">
+      <div class="preview-modal-card">
+        <div class="preview-modal-head">
+          <span id="filePreviewTitle" class="preview-title">Preview</span>
+          <button id="filePreviewCloseBtn" class="chip-btn" type="button">Close</button>
+        </div>
+        <div id="filePreviewBody" class="preview-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Pairing Token Overlay -->
+    <div id="tokenOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+      <form id="tokenForm" class="overlay-card">
+        <h2 id="pairTitle">Pair MacRemote</h2>
+        <p>
+          Enter the pairing token shown in your Mac's Terminal (or scan the QR code).
+          iPhone Home Screen web apps use isolated storage, so you'll be asked for the token once on first launch.
+        </p>
+        <input id="tokenInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste pairing token" required />
+        <div id="tokenError" class="overlay-error hidden"></div>
+        <button class="btn primary" type="submit">Connect</button>
+      </form>
+    </div>
+
+    <!-- Slide-Up System Health & Running Apps Sheet -->
+    <div id="systemSheet" class="sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sysSheetTitle">
+      <div class="sheet-card">
+        <div class="sheet-head">
+          <h2 id="sysSheetTitle">System &amp; Running Apps</h2>
+          <button id="sysSheetCloseBtn" class="chip-btn" type="button">Close</button>
+        </div>
+        <div class="sheet-body">
+          <div id="sysHealthCards" class="sys-grid"></div>
+          <div class="sys-vol-row">
+            <span class="small-note">Volume</span>
+            <input id="sysVolSlider" type="range" min="0" max="100" step="1" value="50" />
+            <button id="sysVolMuteBtn" class="chip-btn" type="button">Mute</button>
+          </div>
+          <div class="btn-row">
+            <button id="sysSleepBtn" class="btn danger" type="button">Sleep Display</button>
+            <button id="sysLockBtn" class="btn danger" type="button">Lock Mac</button>
+          </div>
+
+          <div class="card-header" style="margin-top:6px;">
+            <h3 class="card-title">Running Apps (<span id="sysAppsCount">0</span>)</h3>
+            <button id="sysAppsRefreshBtn" class="chip-btn" type="button">Refresh</button>
+          </div>
+          <input id="sysAppsFilter" class="editor-input hidden" type="search" placeholder="Filter running apps…" autocomplete="off" />
+          <div id="sysAppsList" class="sys-apps-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
