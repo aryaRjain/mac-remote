@@ -51,6 +51,8 @@ export class SystemMonitor {
     this.cachedDisk = null;
     this.diskAt = 0;
     this.cachedPressure = 'normal';
+    this.cachedPressureLevel = 1;
+    this.cachedPressureLabel = 'Green';
     this.pressureAt = 0;
     this.cachedVolume = { level: null, muted: false };
     this.volumeAt = 0;
@@ -149,32 +151,69 @@ export class SystemMonitor {
       const free = pagesOf('Pages free');
       const inactive = pagesOf('Pages inactive');
       const speculative = pagesOf('Pages speculative');
+      const purgeable = pagesOf('Pages purgeable');
+      const fileBacked = pagesOf('File-backed pages');
+      const anonymous = pagesOf('Anonymous pages');
 
       const totalBytes = this.cachedTotalMem;
-      const usedBytes = Math.min(totalBytes, (active + wired + compressed) * pageSize);
+      const appPages = anonymous > 0 ? Math.max(0, anonymous - purgeable) : active;
+      const usedBytes = Math.min(totalBytes, (appPages + wired + compressed) * pageSize);
+      const cachedBytes = Math.max(0, (fileBacked + purgeable) * pageSize);
       const availableBytes = Math.max(0, (free + inactive + speculative) * pageSize);
       const usedPercent = totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0;
 
       const now = Date.now();
       if (now - this.pressureAt > 20_000) {
         this.pressureAt = now;
-        execFileAsync('memory_pressure', ['-Q'], 2500)
+        execFileAsync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], 2000)
           .then(({ stdout }) => {
-            const lower = stdout.toLowerCase();
-            if (lower.includes('critical')) this.cachedPressure = 'critical';
-            else if (lower.includes('warn')) this.cachedPressure = 'warn';
-            else this.cachedPressure = 'normal';
+            const level = Number(stdout.trim());
+            if (level === 4) {
+              this.cachedPressureLevel = 4;
+              this.cachedPressureLabel = 'Red';
+              this.cachedPressure = 'critical';
+            } else if (level === 2) {
+              this.cachedPressureLevel = 2;
+              this.cachedPressureLabel = 'Yellow';
+              this.cachedPressure = 'warn';
+            } else if (level === 1) {
+              this.cachedPressureLevel = 1;
+              this.cachedPressureLabel = 'Green';
+              this.cachedPressure = 'normal';
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            execFileAsync('memory_pressure', ['-Q'], 2500)
+              .then(({ stdout }) => {
+                const lower = stdout.toLowerCase();
+                if (lower.includes('critical')) {
+                  this.cachedPressure = 'critical';
+                  this.cachedPressureLevel = 4;
+                  this.cachedPressureLabel = 'Red';
+                } else if (lower.includes('warn')) {
+                  this.cachedPressure = 'warn';
+                  this.cachedPressureLevel = 2;
+                  this.cachedPressureLabel = 'Yellow';
+                } else {
+                  this.cachedPressure = 'normal';
+                  this.cachedPressureLevel = 1;
+                  this.cachedPressureLabel = 'Green';
+                }
+              })
+              .catch(() => {});
+          });
       }
 
       return {
         totalBytes,
         usedBytes,
+        cachedBytes,
         availableBytes,
         usedPercent,
         pageSize,
         pressure: this.cachedPressure,
+        pressureLevel: this.cachedPressureLevel,
+        pressureLabel: this.cachedPressureLabel,
       };
     } catch {
       const totalBytes = os.totalmem();
@@ -183,10 +222,13 @@ export class SystemMonitor {
       return {
         totalBytes,
         usedBytes,
+        cachedBytes: 0,
         availableBytes: freeBytes,
         usedPercent: totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0,
         pageSize: null,
         pressure: 'normal',
+        pressureLevel: 1,
+        pressureLabel: 'Green',
       };
     }
   }
