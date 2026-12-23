@@ -1442,6 +1442,54 @@ textarea {
 .h-chip.warn { color: #fde68a; }
 .h-chip.err { color: #fca5a5; }
 
+.h-ram-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.55);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.h-ram-btn:active {
+  background: rgba(51, 65, 85, 0.85);
+  transform: scale(0.96);
+}
+
+.ram-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  background: #22c55e;
+}
+
+.ram-dot.green { background: #22c55e; }
+.ram-dot.yellow { background: #f59e0b; }
+.ram-dot.red { background: #ef4444; }
+
+.ram-pressure-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ram-status-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
 /* Hide strip on very short landscape viewports */
 @media (orientation: landscape) and (max-height: 420px) {
   .health-strip {

@@ -34,14 +34,17 @@
       </header>
 
       <!-- Compact System Health Strip (tappable) -->
-      <button id="healthStrip" class="health-strip hidden" type="button" aria-label="Open System Health and Running Apps">
+      <div id="healthStrip" class="health-strip hidden" role="button" tabindex="0" aria-label="Open System Health and Running Apps">
         <span id="hBatt" class="h-chip">--%</span>
         <span id="hCpu" class="h-chip">CPU --%</span>
-        <span id="hRam" class="h-chip">RAM --%</span>
+        <button id="hRam" class="h-chip h-ram-btn" type="button" aria-label="View RAM breakdown" aria-expanded="false" aria-controls="ramSheet">
+          <span id="hRamDot" class="ram-dot green" aria-hidden="true"></span>
+          <span id="hRamText">RAM --%</span>
+        </button>
         <span id="hDisk" class="h-chip">--G</span>
         <span id="hNet" class="h-chip">Net</span>
         <span id="hVol" class="h-chip">Vol --</span>
-      </button>
+      </div>
 
       <!-- Accessibility Permission Warning -->
       <div id="accessBanner" class="banner hidden" role="alert">
@@ -515,6 +518,17 @@
           <input id="sysAppsFilter" class="editor-input hidden" type="search" placeholder="Filter running apps…" autocomplete="off" />
           <div id="sysAppsList" class="sys-apps-list"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Slide-Up RAM Breakdown Sheet -->
+    <div id="ramSheet" class="sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ramSheetTitle">
+      <div class="sheet-card ram-sheet-card">
+        <div class="sheet-head">
+          <h2 id="ramSheetTitle">Memory Breakdown</h2>
+          <button id="ramSheetCloseBtn" class="chip-btn" type="button">Close</button>
+        </div>
+        <div class="sheet-body" id="ramSheetBody"></div>
       </div>
     </div>
 

@@ -1,6 +1,30 @@
 function formatGb(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 GB';
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0.0 GB';
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+function resolvePressure(memory) {
+  const m = memory || {};
+  const label = String(m.pressureLabel || '').toLowerCase();
+  if (label === 'red' || m.pressureLevel === 4 || m.pressure === 'critical') {
+    return {
+      key: 'red',
+      label: 'Red',
+      note: 'High pressure — close heavy apps to avoid slowdown.',
+    };
+  }
+  if (label === 'yellow' || m.pressureLevel === 2 || m.pressure === 'warn') {
+    return {
+      key: 'yellow',
+      label: 'Yellow',
+      note: 'Getting tight — consider closing unused browser tabs or heavy apps.',
+    };
+  }
+  return {
+    key: 'green',
+    label: 'Green',
+    note: 'Healthy — macOS keeps unused RAM cached and frees it automatically.',
+  };
 }
 
 export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab }) {
@@ -9,9 +33,15 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
   const hBatt = $('hBatt');
   const hCpu = $('hCpu');
   const hRam = $('hRam');
+  const hRamDot = $('hRamDot');
+  const hRamText = $('hRamText');
   const hDisk = $('hDisk');
   const hNet = $('hNet');
   const hVol = $('hVol');
+
+  const ramSheet = $('ramSheet');
+  const ramSheetCloseBtn = $('ramSheetCloseBtn');
+  const ramSheetBody = $('ramSheetBody');
 
   const sheet = $('systemSheet');
   const sheetCloseBtn = $('sysSheetCloseBtn');
@@ -27,6 +57,7 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
   const appsList = $('sysAppsList');
 
   let sheetOpen = false;
+  let ramSheetOpen = false;
   let appsPollTimer = null;
   let latestHealth = null;
   let cachedApps = [];
@@ -48,7 +79,14 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
     }
 
     hCpu.textContent = `CPU ${d.cpu?.percent ?? 0}%`;
-    hRam.textContent = `RAM ${d.memory?.usedPercent ?? 0}%`;
+
+    const pct = d.memory?.usedPercent ?? 0;
+    const pressure = resolvePressure(d.memory);
+    if (hRamText) hRamText.textContent = `RAM ${pct}%`;
+    else hRam.textContent = `RAM ${pct}%`;
+    if (hRamDot) hRamDot.className = `ram-dot ${pressure.key}`;
+    hRam.setAttribute('aria-label', `RAM ${pct}%, pressure ${pressure.label}. Tap for breakdown.`);
+
     hDisk.textContent = `${Math.round((d.storage?.freeBytes || 0) / (1024 ** 3))}G`;
 
     const net = d.network || {};
@@ -71,6 +109,41 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
     }
 
     if (sheetOpen) renderSheetCards(d);
+    if (ramSheetOpen) renderRamSheet(d);
+  }
+
+  function renderRamSheet(d) {
+    if (!d || !ramSheetBody) return;
+    const m = d.memory || {};
+    const pressure = resolvePressure(m);
+    const pct = m.usedPercent ?? 0;
+    const usedStr = formatGb(m.usedBytes);
+    const totalStr = formatGb(m.totalBytes);
+    const cachedStr = formatGb(m.cachedBytes);
+
+    ramSheetBody.innerHTML = `
+      <div class="sys-grid">
+        <div class="sys-metric wide">
+          <div class="sys-metric-label">Memory Used</div>
+          <div class="sys-metric-val">${usedStr} / ${totalStr} (${pct}%)</div>
+          <div class="sys-metric-sub">Matches Activity Monitor (App + Wired + Compressed)</div>
+        </div>
+        <div class="sys-metric">
+          <div class="sys-metric-label">Cached Files</div>
+          <div class="sys-metric-val">${cachedStr}</div>
+          <div class="sys-metric-sub">Reclaimable by macOS</div>
+        </div>
+        <div class="sys-metric">
+          <div class="sys-metric-label">Pressure</div>
+          <div class="sys-metric-val ram-pressure-row">
+            <span class="ram-dot ${pressure.key}" aria-hidden="true"></span>
+            <span>${pressure.label}</span>
+          </div>
+          <div class="sys-metric-sub">vm_stat level ${m.pressureLevel ?? (pressure.key === 'red' ? 4 : pressure.key === 'yellow' ? 2 : 1)}</div>
+        </div>
+      </div>
+      <p class="ram-status-note">${pressure.note}</p>
+    `;
   }
 
   function renderSheetCards(d) {
@@ -80,6 +153,7 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
     const m = d.memory || {};
     const s = d.storage || {};
     const n = d.network || {};
+    const pressure = resolvePressure(m);
 
     const battVal = b.present ? `${b.percent}%` : 'AC Power';
     const battSub = b.present
@@ -105,8 +179,11 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
       </div>
       <div class="sys-metric">
         <div class="sys-metric-label">Memory</div>
-        <div class="sys-metric-val">${m.usedPercent ?? 0}%</div>
-        <div class="sys-metric-sub">${formatGb(m.usedBytes)} / ${formatGb(m.totalBytes)} · ${m.pressure || 'normal'}</div>
+        <div class="sys-metric-val ram-pressure-row">
+          <span class="ram-dot ${pressure.key}" aria-hidden="true"></span>
+          <span>${m.usedPercent ?? 0}%</span>
+        </div>
+        <div class="sys-metric-sub">${formatGb(m.usedBytes)} / ${formatGb(m.totalBytes)} · Cached ${formatGb(m.cachedBytes)} · ${pressure.label}</div>
       </div>
       <div class="sys-metric">
         <div class="sys-metric-label">Storage</div>
@@ -266,7 +343,25 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
     }
   }
 
+  function openRamSheet() {
+    if (!ramSheet) return;
+    if (sheetOpen) closeSheet();
+    ramSheetOpen = true;
+    ramSheet.classList.remove('hidden');
+    hRam.setAttribute('aria-expanded', 'true');
+    if (latestHealth) renderRamSheet(latestHealth);
+    haptic(6);
+  }
+
+  function closeRamSheet() {
+    if (!ramSheet) return;
+    ramSheetOpen = false;
+    ramSheet.classList.add('hidden');
+    hRam.setAttribute('aria-expanded', 'false');
+  }
+
   function openSheet() {
+    if (ramSheetOpen) closeRamSheet();
     sheetOpen = true;
     sheet.classList.remove('hidden');
     if (latestHealth) renderSheetCards(latestHealth);
@@ -283,13 +378,33 @@ export function initSystemUI({ getToken, send, showToast, haptic, onSwitchTab })
     appsPollTimer = null;
   }
 
+  hRam.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (ramSheetOpen) closeRamSheet();
+    else openRamSheet();
+  });
+  ramSheetCloseBtn?.addEventListener('click', closeRamSheet);
+  ramSheet?.addEventListener('click', (e) => {
+    if (e.target === ramSheet) closeRamSheet();
+  });
+
   strip.addEventListener('click', openSheet);
+  strip.addEventListener('keydown', (e) => {
+    if (e.target !== strip) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openSheet();
+    }
+  });
   sheetCloseBtn.addEventListener('click', closeSheet);
   sheet.addEventListener('click', (e) => {
     if (e.target === sheet) closeSheet();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheetOpen) closeSheet();
+    if (e.key === 'Escape') {
+      if (ramSheetOpen) closeRamSheet();
+      else if (sheetOpen) closeSheet();
+    }
   });
 
   appsRefreshBtn.addEventListener('click', loadApps);
